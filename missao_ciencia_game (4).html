@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Missão Ciência! — Jogo Educacional</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#22c1c3;--muted:#94a3b8;--success:#10b981;--danger:#ef4444}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;color:#e6eef6;background:linear-gradient(180deg,#081226 0%, #071027 100%);}
+    .wrap{max-width:980px;margin:28px auto;padding:22px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;box-shadow:0 10px 30px rgba(2,6,23,0.7)}
+    header{display:flex;align-items:center;gap:16px}
+    header h1{margin:0;font-size:1.6rem}
+    .meta{color:var(--muted);font-size:0.95rem}
+
+    .board{display:grid;grid-template-columns:1fr 320px;gap:18px;margin-top:18px}
+    .card{background:var(--card);border-radius:12px;padding:16px}
+
+    .question h2{margin:0 0 8px 0}
+    .question p{margin:0;color:var(--muted)}
+
+    .answers{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+    .ans{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:12px;border-radius:8px;cursor:pointer}
+    .ans:focus{outline:2px solid rgba(34,193,195,0.18)}
+
+    .ans.correct{border-color:rgba(16,185,129,0.6);background:linear-gradient(90deg, rgba(16,185,129,0.06), transparent)}
+    .ans.wrong{border-color:rgba(239,68,68,0.6);background:linear-gradient(90deg, rgba(239,68,68,0.04), transparent)}
+
+    .side h3{margin:0 0 8px 0}
+    .score{font-size:2.2rem;margin:6px 0}
+    .small{font-size:0.9rem;color:var(--muted)}
+
+    .controls{display:flex;gap:8px;margin-top:12px}
+    button{background:var(--accent);border:0;padding:10px 12px;border-radius:8px;color:#06202a;cursor:pointer}
+    button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    .footer{margin-top:14px;color:var(--muted);font-size:0.9rem}
+
+    /* Teacher modal */
+    .modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,0.6);visibility:hidden;opacity:0;transition:all .18s}
+    .modal.open{visibility:visible;opacity:1}
+    .modal .box{width:720px;background:#071127;padding:18px;border-radius:12px}
+    label,input,textarea,select{display:block;width:100%;margin-top:8px;padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    .row{display:flex;gap:10px}
+    .qlist{max-height:240px;overflow:auto;margin-top:8px}
+    .qitem{padding:8px;border-bottom:1px solid rgba(255,255,255,0.02)}
+
+    @media(max-width:880px){.board{grid-template-columns:1fr}.side{order:-1}}
+  </style>
+</head>
+<body>
+  <div class="wrap" role="application">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><rect rx='10' width='48' height='48' fill='%2322c1c3'/><text x='50%' y='55%' font-size='20' text-anchor='middle' fill='white' font-family='Arial'>µ</text></svg>" alt="logo" width="48" height="48">
+      <div>
+        <h1>Missão Ciência! — Jogo Educacional</h1>
+        <div class="meta">Pronto para Jogar. Pode ser aberto em qualquer navegador.</div>
+      </div>
+    </header>
+
+    <div class="board">
+      <main class="card question" aria-live="polite">
+        <h2 id="stageTitle">Fase 1 — Laboratório Biológico</h2>
+        <p id="questionText">Carregando pergunta...</p>
+
+        <div class="answers" id="answers"></div>
+
+        <div class="controls">
+          <button id="nextBtn" class="secondary">Pular / Próxima</button>
+          <button id="hintBtn" class="secondary">Pedir dica (-5 pontos)</button>
+          <button id="teacherBtn" title="Abrir modo Escola2025">🔧 Modo Professora</button>
+        </div>
+
+        <div class="footer">
+          <div class="small">Tempo por pergunta: <span id="timer">--</span> segundos</div>
+        </div>
+      </main>
+
+      <aside class="card side">
+        <h3>Placar</h3>
+        <div class="score" id="score">0</div>
+        <div class="small">Perguntas respondidas: <span id="qcount">0</span></div>
+
+        <h3 style="margin-top:12px">Progresso</h3>
+        <div class="small">Nível atual: <span id="level">1</span></div>
+        <div style="height:10px;background:rgba(255,255,255,0.03);border-radius:6px;margin-top:8px;overflow:hidden"><div id="prog" style="height:10px;background:linear-gradient(90deg,var(--accent),#7de3d6);width:0%"></div></div>
+
+        <h3 style="margin-top:12px">Recordes (local)</h3>
+        <div id="leaderboard" class="small">Nenhum registro</div>
+
+        <div style="margin-top:12px">
+          <button id="restartBtn" class="secondary">Reiniciar</button>
+          <button id="exportBtn">Exportar perguntas</button>
+        </div>
+      </aside>
+    </div>
+
+
+    <section style="margin-top:12px" class="card">
+      <h3>Instruções para Jogar O Jogo</h3>
+      <ol>      
+        <li>Ao abrir, qualquer navegador moderno (Chrome, Edge, Firefox, Safari, Opera) rodará o jogo.</li>
+        <li>Use o <strong>Modo Professora</strong> para adicionar/remover perguntas e exportar o arquivo com novas perguntas.</li>
+      </ol>
+      <div class="small" style="margin-top:8px"><strong>Créditos:</strong> Criado por Samuel Victor 9A — E.E Mitiharu Tanaka<br>
+      <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQssMNSA4tRgifLBLkeUy7K7_IUL-QYdZV5Cw&s" alt="Logo da Escola" style="height:60px;margin-top:6px"></div>
+    </section>
+
+  </div>
+
+  <!-- Teacher modal -->
+  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="box">
+      <h3>Modo Professor (a) — Gerenciar perguntas</h3>
+      <p class="small">Protegido por senha simples para evitar alterações acidentais (senha atual: <strong>Escola2025</strong>). Você pode trocar a senha no código.</p>
+
+      <div class="row">
+        <div style="flex:1">
+          <label for="pw">Senha</label>
+          <input id="pw" type="password" placeholder="Digite a senha">
+        </div>
+        <div style="width:120px">
+          <label>&nbsp;</label>
+          <button id="unlockBtn">Abrir</button>
+        </div>
+      </div>
+
+      <div id="teacherArea" style="display:none;margin-top:12px">
+        <label for="qText">Enunciado</label>
+        <textarea id="qText" rows="2"></textarea>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <div>
+            <label>Opção A</label>
+            <input id="optA">
+          </div>
+          <div>
+            <label>Opção B</label>
+            <input id="optB">
+          </div>
+          <div>
+            <label>Opção C</label>
+            <input id="optC">
+          </div>
+          <div>
+            <label>Opção D</label>
+            <input id="optD">
+          </div>
+        </div>
+
+        <label style="margin-top:8px">Resposta correta (A,B,C ou D)</label>
+        <input id="correct">
+
+        <label style="margin-top:8px">Categoria</label>
+        <select id="category">
+          <option>Biologia</option>
+          <option>Química</option>
+          <option>Física</option>
+          <option>Astronomia</option>
+          <option>Meio Ambiente</option>
+        </select>
+
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button id="addQ">Adicionar pergunta</button>
+          <button id="saveLocal">Salvar no navegador</button>
+          <button id="closeModal" class="secondary">Fechar</button>
+        </div>
+
+        <h4 style="margin-top:12px">Perguntas atuais</h4>
+        <div class="qlist" id="qlist"></div>
+        <div style="margin-top:8px" class="small">Exporte as perguntas e envie o arquivo para o Criador Para  — já inclui as perguntas.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Jogo: dados iniciais
+    const defaultQuestions = [
+      {id:1,stage:'Laboratório Biológico',cat:'Biologia',q:'Qual destas opções é um ser vivo?',a:'Vírus',b:'Bactéria',c:'Água',d:'Rocha',ans:'B'},
+      {id:2,stage:'Química',cat:'Química',q:'Qual é o símbolo químico da água?',a:'H2O',b:'O2',c:'CO2',d:'HO',ans:'A'},
+      {id:3,stage:'Física',cat:'Física',q:'Qual grandeza mede a intensidade da corrente elétrica?',a:'Voltagem',b:'Resistência',c:'Corrente (Ampère)',d:'Potência',ans:'C'},
+      {id:4,stage:'Astronomia',cat:'Astronomia',q:'Qual planeta é conhecido como o Planeta Vermelho?',a:'Vênus',b:'Marte',c:'Júpiter',d:'Saturno',ans:'B'},
+      {id:5,stage:'Meio Ambiente',cat:'Meio Ambiente',q:'O que é reciclagem?',a:'Queimar lixo',b:'Reutilizar materiais',c:'Enterrar lixo',d:'Misturar resíduos',ans:'B'}
+    ];
+
+    // State
+    let questions = loadFromStorage('mc_questions') || defaultQuestions.slice();
+    let score = 0, index = 0, correctStreak = 0, totalAnswered = 0;
+    const timerSeconds = 25; // tempo por pergunta
+    let timerId = null, timeLeft = timerSeconds;
+
+    // DOM
+    const qText = document.getElementById('questionText');
+    const answersEl = document.getElementById('answers');
+    const scoreEl = document.getElementById('score');
+    const qcountEl = document.getElementById('qcount');
+    const stageTitle = document.getElementById('stageTitle');
+    const levelEl = document.getElementById('level');
+    const prog = document.getElementById('prog');
+    const timerEl = document.getElementById('timer');
+    const nextBtn = document.getElementById('nextBtn');
+    const hintBtn = document.getElementById('hintBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const leaderboardEl = document.getElementById('leaderboard');
+    const exportBtn = document.getElementById('exportBtn');
+
+    function loadFromStorage(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+    function saveToStorage(k,v){localStorage.setItem(k,JSON.stringify(v))}
+
+    function renderQuestion(){
+      if(index >= questions.length) index = 0; // ciclo
+      const item = questions[index];
+      stageTitle.textContent = item.stage || (item.cat || 'Missão');
+      qText.textContent = (item.q || '---');
+      answersEl.innerHTML = '';
+      ['A','B','C','D'].forEach(letter=>{
+        const btn = document.createElement('button');
+        btn.className = 'ans';
+        btn.tabIndex = 0;
+        let text = item[letter.toLowerCase()];
+        btn.innerHTML = `<strong>${letter}.</strong> ${text}`;
+        btn.dataset.letter = letter;
+        btn.addEventListener('click', ()=> selectAnswer(btn, item));
+        btn.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') { e.preventDefault(); btn.click() } });
+        answersEl.appendChild(btn);
+      });
+      resetTimer();
+      updateHUD();
+    }
+
+    function selectAnswer(btn,item){
+      disableAnswers();
+      const chosen = btn.dataset.letter;
+      const correct = item.ans;
+      totalAnswered++;
+      qcountEl.textContent = totalAnswered;
+      if(chosen === correct){
+        btn.classList.add('correct');
+        score += 10 + Math.max(0,timeLeft-5); // points based on time left
+        correctStreak++;
+      } else {
+        btn.classList.add('wrong');
+        // highlight correct
+        const correctBtn = Array.from(answersEl.children).find(b=>b.dataset.letter===correct);
+        if(correctBtn) correctBtn.classList.add('correct');
+        score -= 4;
+        correctStreak = 0;
+      }
+      if(score<0) score=0;
+      saveScore();
+      setTimeout(()=>{ index++; renderQuestion(); }, 900);
+    }
+
+    function disableAnswers(){
+      Array.from(answersEl.children).forEach(b=>b.disabled = true);
+    }
+
+    function enableAnswers(){
+      Array.from(answersEl.children).forEach(b=>{b.disabled=false; b.classList.remove('correct','wrong')});
+    }
+
+    function resetTimer(){
+      clearInterval(timerId);
+      timeLeft = timerSeconds;
+      timerEl.textContent = timeLeft;
+      timerId = setInterval(()=>{
+        timeLeft--;
+        timerEl.textContent = timeLeft;
+        if(timeLeft<=0){
+          clearInterval(timerId);
+          // time up
+          disableAnswers();
+          // show correct
+          const correct = questions[index].ans;
+          const correctBtn = Array.from(answersEl.children).find(b=>b.dataset.letter===correct);
+          if(correctBtn) correctBtn.classList.add('correct');
+          score -= 2; if(score<0) score=0;
+          totalAnswered++; qcountEl.textContent = totalAnswered;
+          saveScore();
+          setTimeout(()=>{ index++; renderQuestion(); }, 900);
+        }
+      },1000);
+    }
+
+    function updateHUD(){
+      scoreEl.textContent = score;
+      levelEl.textContent = Math.min(5,1+Math.floor(totalAnswered/5));
+      prog.style.width = Math.min(100, Math.round((totalAnswered / Math.max(1, questions.length)) * 100)) + '%';
+      renderLeaderboard();
+      enableAnswers();
+    }
+
+    function saveScore(){
+      const records = loadFromStorage('mc_records') || [];
+      // keep recent
+      records.unshift({score,when:new Date().toISOString()});
+      while(records.length>6) records.pop();
+      saveToStorage('mc_records',records);
+      saveToStorage('mc_questions',questions);
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard(){
+      const rec = loadFromStorage('mc_records') || [];
+      if(!rec.length){ leaderboardEl.textContent = 'Nenhum registro'; return }
+      leaderboardEl.innerHTML = rec.map(r=>`${r.score} pts — ${new Date(r.when).toLocaleString()}`).join('<br>');
+    }
+
+    // Controls
+    nextBtn.addEventListener('click', ()=>{ index++; renderQuestion(); });
+    hintBtn.addEventListener('click', ()=>{
+      score = Math.max(0, score-5); // penalidade
+      // reveal first letter of correct answer
+      const correct = questions[index].ans;
+      alert('Dica: a opção correta começa com ' + correct);
+      saveScore(); updateHUD();
+    });
+    restartBtn.addEventListener('click', ()=>{ if(confirm('Reiniciar jogo?')){ score=0;index=0;totalAnswered=0;saveScore();renderQuestion(); } });
+
+    exportBtn.addEventListener('click', ()=>{
+      const data = JSON.stringify(questions, null, 2);
+      const blob = new Blob([makeExportHTML(data)], {type:'text/html'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'Missao-Ciencia-export.html'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    function makeExportHTML(questionsJson){
+      // Simple wrapper that embeds questions JSON; teacher can host this file directly
+      return `<!doctype html><html><head><meta charset="utf-8"><title>Missão Ciência — Export</title></head><body>
+        <pre id='qjson'>${escapeHtml(questionsJson)}</pre>
+        <p>Abra este arquivo no navegador e substitua o conteúdo do jogo original pelo JSON acima (ou use como backup).</p></body></html>`;
+    }
+    function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+
+    // Teacher modal logic
+    const modal = document.getElementById('modal');
+    const unlockBtn = document.getElementById('unlockBtn');
+    const teacherBtn = document.getElementById('teacherBtn');
+    const teacherArea = document.getElementById('teacherArea');
+    const addQ = document.getElementById('addQ');
+    const closeModal = document.getElementById('closeModal');
+    const qlist = document.getElementById('qlist');
+
+    teacherBtn.addEventListener('click', ()=>{ modal.classList.add('open'); modal.setAttribute('aria-hidden','false') });
+    closeModal.addEventListener('click', ()=>{ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true') });
+
+    unlockBtn.addEventListener('click', ()=>{
+      const pw = document.getElementById('pw').value;
+      if(pw === 'escola2025'){
+        teacherArea.style.display='block';
+        loadTeacherList();
+      } else alert('Senha incorreta');
+    });
+
+    addQ.addEventListener('click', ()=>{
+      const q = document.getElementById('qText').value.trim();
+      const a = document.getElementById('optA').value.trim();
+      const b = document.getElementById('optB').value.trim();
+      const c = document.getElementById('optC').value.trim();
+      const d = document.getElementById('optD').value.trim();
+      const ans = document.getElementById('correct').value.trim().toUpperCase();
+      const cat = document.getElementById('category').value;
+      if(!q||!a||!b||!c||!d||!['A','B','C','D'].includes(ans)){ alert('Preencha tudo corretamente'); return }
+      const id = Date.now();
+      questions.push({id,stage:cat,cat,q,a,b,c,d,ans});
+      loadTeacherList();
+      saveToStorage('mc_questions',questions);
+      alert('Pergunta adicionada! Não esqueça de usar o botão "Exportar perguntas" para gerar um arquivo para a professora.');
+    });
+
+    function loadTeacherList(){
+      qlist.innerHTML = questions.map(q=>`<div class='qitem'><strong>${q.cat}</strong>: ${q.q} <span style='float:right'>Resposta: ${q.ans}</span></div>`).join('');
+    }
+
+    // Init
+    renderQuestion();
+
+    // Accessibility: keyboard shortcuts
+    document.addEventListener('keydown',(e)=>{
+      if(e.key>='1' && e.key<='4'){
+        const idx = parseInt(e.key)-1; const btn = answersEl.children[idx]; if(btn) btn.click();
+      }
+      if(e.key==='t' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); teacherBtn.click(); }
+    });
+
+  </script>
+</body>
+</html>
