@@ -8,7 +8,7 @@ Aluno da **E.E. Mitiharu Tanaka**
 
 ## 🏫 Escola
 E.E. Mitiharu Tanaka  
-Ensino Médio
+Ensino Fundamental
 
 ---
 
